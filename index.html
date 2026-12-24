@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A Little Light for You</title>
+<meta name="claude:search" content="An interactive Christmas and New Year greeting card. Tap a snowy night scene to hang lights on a tree with jingle sounds, open surprise gifts, catch a flying Santa, then ring in 2027 with fireworks. Visitors can add a name to the greeting.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Quicksand:wght@500;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#0b1430;color:#fff4dc;font-family:Quicksand,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+header,footer{position:fixed;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none}
+header{top:4vh}
+h1{font:700 clamp(2rem,7vw,3.8rem)/1.15 'Mountains of Christmas',cursive;text-shadow:0 0 24px #000a}
+h1 em{color:#ffc65c}
+header p{margin-top:8px;opacity:.85}
+footer{bottom:3vh;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button,input{pointer-events:auto;font:700 1rem Quicksand,sans-serif;border-radius:99px;padding:11px 20px;border:1px solid #fff4dc55}
+button{background:#ffc65c;color:#1b1420;cursor:pointer}
+button.alt,input{background:#101d44e6;color:#fff4dc}
+input{width:170px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Snowy night with a Christmas tree"></canvas>
+<header aria-live="polite">
+<h1 id="title">A dark little tree is <em>waiting for you</em></h1>
+<p id="sub">Tap anywhere to hang a light.</p></header>
+<p id="msg" hidden style="position:fixed;left:0;right:0;top:81vh;padding:0 16px;text-align:center;pointer-events:none;font:700 clamp(1.2rem,4.5vw,1.8rem)/1.25 'Dancing Script',cursive;color:#b0123f">Thank you for being there. Hope 2027 is filled with lots of Masti, Paisaa and Us 🧿</p>
+<footer>
+<input id="name" maxlength="24" placeholder="Your name" aria-label="Your name">
+<button id="add">Hang a light</button>
+<button id="ny" class="alt" hidden>Ring in 2027</button>
+<button id="again" class="alt" hidden>Start again</button>
+</footer>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=i=>document.getElementById(i);
+const NEED=12,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const COL=['#ff5d6c','#ffc65c','#5ee0a0','#6cc4ff','#d79bff'];
+const WISH=['joy','good health','warm chai','big laughs','restful sleep','new adventures','kind friends','brave ideas','full plates','calm days','lucky breaks','love'];
+let W,H,lights=[],stage=0,sparks=[],t=0;
+const snow=Array.from({length:160},()=>({x:Math.random(),y:Math.random(),r:Math.random()*2+.6,s:Math.random()*.0009+.0004}));
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function tree(){const h=Math.min(H*.52,W*1.05),base=H*.8;return{h,base,top:base-h,cx:W/2,w:h*.72}}
+// light positions are stored relative to the tree so they survive resizing
+function spot(i){const v=.2+.72*((i+.5)/NEED),u=Math.sin(i*2.4)*.75;return{u,v}}
+function pos(l){const T=tree();return[T.cx+l.u*T.w/2*l.v*.85,T.top+l.v*T.h*.92]}
+function text(){
+ const n=$('name').value.trim(),to=n?', '+n:'';
+ const title=$('title'),sub=$('sub');
+ title.textContent='';
+ const set=(a,b)=>{title.append(a);const e=document.createElement('em');e.textContent=b;title.append(e)};
+ if(stage===2){set('Happy New Year 2027',to+'!');sub.textContent='May your year be brighter than this sky. Tap for more fireworks.'}
+ else if(stage===1){set('Merry Christmas',to+'!');sub.textContent='You lit the whole tree. Now, shall we meet the new year?'}
+ else if(lights.length){set('You just added ',WISH[lights.length-1]);sub.textContent=(NEED-lights.length)+' more to wake the star.'}
+ else{set('A dark little tree is ','waiting for you'+to);sub.textContent='Tap anywhere to hang a light. Try the gifts and Santa too!'}
+ $('msg').hidden=stage!==2;$('add').hidden=stage>0;$('ny').hidden=stage!==1;$('again').hidden=stage<2;
+}
+let ac,sx=0,opened=[0,0,0];
+function note(f,d=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+d;o.frequency.value=f;g.gain.setValueAtTime(.12,s);g.gain.exponentialRampToValueAtTime(.001,s+.45);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.5)}catch(e){}}
+const SCALE=[523,587,659,698,784,880,988,1047,1175,1319,1397,1568];
+const GIFT=['You win unlimited cake in 2027 🍰','Your 2027 forecast: 100% chance of good naps 😴','Santa says you are on the nice list (barely) 😇'];
+function gifts(){const T=tree();return[-.24,.17,.33].map((u,i)=>({x:T.cx+u*T.h,y:T.base,s:T.h*(i===1?.07:.095),i}))}
+function santaPos(){return[calm?W*.75:W+100-sx,H*.3+(calm?0:Math.sin(t/25)*14)]}
+function say(m){$('sub').textContent=m}
+function tap(px,py){
+ const[a,b]=santaPos();
+ if(Math.abs(px-a)<85&&Math.abs(py-b)<35){burst(px,py);[784,988,1175].forEach((f,i)=>note(f,i*.1));say('Hoe hoe hoe! You caught Santa 🎅');return}
+ const g=gifts().find(g=>Math.abs(px-g.x)<Math.max(g.s/2,22)&&py>g.y-Math.max(g.s,44)&&py<g.y+10);
+ if(g){opened[g.i]=1;for(let i=0;i<16;i++)sparks.push({x:g.x,y:g.y-g.s,vx:(Math.random()-.5)*4,vy:-Math.random()*4-1.5,l:1,e:['❤️','💖','💕'][i%3]});[659,880].forEach((f,i)=>note(f,i*.12));say(GIFT[g.i]);return}
+ if(stage===2){burst(px,py);note(200+Math.random()*300)}else add()}
+function burst(px,py){const col=COL[Math.random()*5|0];for(let i=0;i<70;i++){const a=Math.random()*6.283,s=Math.random()*3.5+.6;sparks.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:1,col})}}
+function add(){if(stage)return;const l=spot(lights.length);l.c=COL[lights.length%5];lights.push(l);note(SCALE[lights.length-1]);if(lights.length>=NEED)[523,659,784,1047].forEach((f,i)=>note(f,.3+i*.15));const[p,q]=pos(l);burst(p,q);if(lights.length>=NEED)stage=1;text()}
+c.onclick=e=>tap(e.clientX,e.clientY);
+$('add').onclick=add;
+$('ny').onclick=()=>{stage=2;text();for(let i=0;i<4;i++)setTimeout(()=>burst(W*(.2+.2*i),H*(.25+Math.random()*.2)),i*220)};
+$('again').onclick=()=>{stage=0;lights=[];sparks=[];opened=[0,0,0];text()};
+$('name').oninput=text;
+function star(px,py,r,col,glow){x.save();x.shadowColor=col;x.shadowBlur=glow;x.fillStyle=col;x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,k=i%2?r*.45:r;x.lineTo(px+Math.cos(a)*k,py+Math.sin(a)*k)}x.fill();x.restore()}
+function draw(){
+ t++;const T=tree();
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#070d24');g.addColorStop(1,stage?'#3a2a63':'#1b2b5c');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.fillStyle='#dfe8fb';x.beginPath();x.moveTo(0,H);x.lineTo(0,T.base+10);x.quadraticCurveTo(W*.5,T.base-25,W,T.base+15);x.lineTo(W,H);x.fill();
+ x.fillStyle='#4a3024';x.fillRect(T.cx-T.h*.04,T.base-T.h*.09,T.h*.08,T.h*.1);
+ [[0,.45,.55],[.2,.7,.78],[.42,.93,1]].reverse().forEach(([a,b,w],i)=>{x.fillStyle=['#14503f','#185c48','#1d6a52'][i];x.beginPath();x.moveTo(T.cx,T.top+a*T.h);x.lineTo(T.cx+T.w*w/2,T.top+b*T.h);x.quadraticCurveTo(T.cx,T.top+b*T.h+T.h*.05,T.cx-T.w*w/2,T.top+b*T.h);x.fill()});
+ lights.forEach((l,i)=>{const[p,q]=pos(l);x.save();x.shadowColor=x.fillStyle=l.c;x.shadowBlur=calm?14:14+8*Math.sin(t/18+i*2);x.beginPath();x.arc(p,q,Math.max(5,T.h*.018),0,7);x.fill();x.restore()});
+ star(T.cx,T.top,T.h*.06,stage?'#ffe27a':'#56608a',stage?35:0);
+ gifts().forEach(g=>{const s=g.s,l=g.x-s/2,up=opened[g.i]?s*.35:0;x.fillStyle=COL[[0,3,4][g.i]];x.fillRect(l,g.y-s,s,s);x.fillRect(l-s*.06,g.y-s*1.15-up,s*1.12,s*.22);x.fillStyle='#ffe27a';x.fillRect(g.x-s*.08,g.y-s,s*.16,s);x.fillRect(g.x-s*.08,g.y-s*1.15-up,s*.16,s*.22)});
+ if(!calm)sx=(sx+2.2)%(W+500);
+ const[a,b]=santaPos();x.font='34px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText('🦌🦌🛷🎅',a,b);
+ x.fillStyle='#fffc';snow.forEach(f=>{if(!calm){f.y=(f.y+f.s*2)%1;f.x=(f.x+Math.sin(t/90+f.r*9)*.0003+1)%1}x.beginPath();x.arc(f.x*W,f.y*H,f.r,0,7);x.fill()});
+ if(stage===2&&!calm&&t%45===0)burst(Math.random()*W,H*(.2+Math.random()*.3));
+ sparks=sparks.filter(s=>s.l>0);
+ sparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.035;s.vx*=.985;s.l-=.014;x.globalAlpha=Math.max(s.l,0);x.fillStyle=s.col;if(s.e){x.font='24px sans-serif';x.fillStyle='#fff';x.fillText(s.e,s.x,s.y)}else x.fillRect(s.x,s.y,3,3)});
+ x.globalAlpha=1;requestAnimationFrame(draw)}
+function start(d){if(d.lights){lights=d.lights;stage=d.stage;$('name').value=d.name}text();draw()}
+window.claude?.hot?.snapshot(()=>({lights,stage,name:$('name').value}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
